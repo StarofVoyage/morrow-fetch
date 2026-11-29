@@ -1,0 +1,52 @@
+name: fetch-url
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "完整 URL（http/https）"
+        required: true
+      name:
+        description: "落盘文件名（含扩展名）"
+        default: "download.bin"
+        required: true
+      referer:
+        description: "可选 Referer（有些站需要）"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: curl
+        env:
+          URL: ${{ inputs.url }}
+          NAME: ${{ inputs.name }}
+          REF: ${{ inputs.referer }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          echo "GET $URL"
+          if [ -n "$REF" ]; then
+            curl -fL --retry 5 --retry-delay 3 --retry-all-errors \
+                 -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36" \
+                 -e "$REF" -o "out/$NAME" "$URL"
+          else
+            curl -fL --retry 5 --retry-delay 3 --retry-all-errors \
+                 -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36" \
+                 -o "out/$NAME" "$URL"
+          fi
+          ls -lh "out/$NAME"
+          file "out/$NAME" || true
+          head -c 300 "out/$NAME" | tr -d '\0' | head -5 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fetch-url-out
+          path: out/
+          retention-days: 14
