@@ -29,23 +29,36 @@ jobs:
           NAME: ${{ inputs.name }}
           REF: ${{ inputs.referer }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p out
-          echo "GET $URL"
-          if [ -n "$REF" ]; then
-            curl -fL --retry 5 --retry-delay 3 --retry-all-errors \
-                 -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36" \
-                 -e "$REF" -o "out/$NAME" "$URL"
+          echo "URL=$URL" > out/status.txt
+          echo "NAME=$NAME" >> out/status.txt
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
+          if [ -n "${REF:-}" ]; then
+            set +e
+            CODE=$(curl -sS -L --retry 3 --retry-delay 2 --retry-all-errors --max-time 900 \
+                        -A "$UA" -e "$REF" -o "out/$NAME" -w "%{http_code}" "$URL")
+            RC=$?
+            set -e
           else
-            curl -fL --retry 5 --retry-delay 3 --retry-all-errors \
-                 -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36" \
-                 -o "out/$NAME" "$URL"
+            set +e
+            CODE=$(curl -sS -L --retry 3 --retry-delay 2 --retry-all-errors --max-time 900 \
+                        -A "$UA" -o "out/$NAME" -w "%{http_code}" "$URL")
+            RC=$?
+            set -e
           fi
-          ls -lh "out/$NAME"
-          file "out/$NAME" || true
-          head -c 300 "out/$NAME" | tr -d '\0' | head -5 || true
+          echo "HTTP_CODE=${CODE:-none}" >> out/status.txt
+          echo "CURL_EXIT=$RC" >> out/status.txt
+          ls -l out || true
+          [ -f "out/$NAME" ] && { file "out/$NAME" || true; } || true
+          if [ -f "out/$NAME" ]; then
+            head -c 400 "out/$NAME" | tr -d '\0' > out/head.txt || true
+          fi
+          cat out/status.txt
 
-      - uses: actions/upload-artifact@v4
+      - name: 交付
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: fetch-url-out
           path: out/
