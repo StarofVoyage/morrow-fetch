@@ -36,13 +36,13 @@ jobs:
           UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
           if [ -n "${REF:-}" ]; then
             set +e
-            CODE=$(curl -sS -L --retry 3 --retry-delay 2 --retry-all-errors --max-time 900 \
+            CODE=$(curl -sS -L -k --retry 3 --retry-delay 2 --retry-all-errors --max-time 900 \
                         -A "$UA" -e "$REF" -o "out/$NAME" -w "%{http_code}" "$URL")
             RC=$?
             set -e
           else
             set +e
-            CODE=$(curl -sS -L --retry 3 --retry-delay 2 --retry-all-errors --max-time 900 \
+            CODE=$(curl -sS -L -k --retry 3 --retry-delay 2 --retry-all-errors --max-time 900 \
                         -A "$UA" -o "out/$NAME" -w "%{http_code}" "$URL")
             RC=$?
             set -e
