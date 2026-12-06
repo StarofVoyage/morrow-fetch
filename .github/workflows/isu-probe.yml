@@ -1,0 +1,44 @@
+name: isu-probe
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: figshare 可达性与文件清单
+        run: |
+          set -uo pipefail
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
+          echo "=== 磁盘 ==="
+          df -h / /mnt 2>/dev/null || df -h
+          echo "=== 文章 API ==="
+          curl -sS -A "$UA" --max-time 120 "https://api.figshare.com/v2/articles/22582234" -o art.json -w "api_http=%{http_code}\n" || true
+          python3 - <<'PY'
+import json, os, sys
+try:
+    j = json.load(open('art.json'))
+except Exception as e:
+    print('JSON 解析失败:', e); 
+    sys.exit(0)
+print('title:', j.get('title'))
+for f in j.get('files', []):
+    print('FILE %-24s %12.1f MB  id=%s  url=%s' % (f['name'], f['size']/1e6, f['id'], f.get('download_url','')))
+PY
+          echo "=== Range 支持测试 ==="
+          CID=$(python3 - <<'PY'
+import json
+try:
+    j=json.load(open('art.json'))
+    for f in j.get('files',[]):
+        if f['name'].startswith('Cycling'): print(f['id']); break
+except Exception: pass
+PY
+)
+          echo "Cycling file id = ${CID:-none}"
+          if [ -n "${CID:-}" ]; then
+            curl -sS -A "$UA" --max-time 120 -r 0-1023 -o probe.bin -w "range_http=%{http_code} size=%{size_download}\n" \
+              "https://iastate.figshare.com/ndownloader/files/${CID}" || true
+            ls -l probe.bin 2>/dev/null || true
+          fi
