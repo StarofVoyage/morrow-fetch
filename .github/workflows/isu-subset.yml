@@ -1,0 +1,42 @@
+name: isu-subset
+
+on:
+  workflow_dispatch:
+    inputs:
+      band_lo:
+        description: "充电倍率下界"
+        default: "1.2"
+        required: true
+      band_hi:
+        description: "充电倍率上界"
+        default: "2.2"
+        required: true
+      max_cells:
+        description: "最多选多少块"
+        default: "24"
+        required: true
+
+jobs:
+  subset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: 下载并筛选
+        env:
+          FILE_ID: "43777470"
+          BAND_LO: ${{ inputs.band_lo }}
+          BAND_HI: ${{ inputs.band_hi }}
+          MAX_CELLS: ${{ inputs.max_cells }}
+        run: |
+          df -h /
+          python3 _tools/isu_subset.py
+          du -sh out || true
+          ls -lh out || true
+      - name: 交付
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isu-subset-out
+          path: out/
+          retention-days: 14
